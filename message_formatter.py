@@ -25,7 +25,7 @@ THAI_MONTHS = [
 TZ_BANGKOK = timezone(timedelta(hours=7))
 
 # Satellite display order
-SAT_ORDER = {"NOAA-20": 0, "NOAA-20 - GISTDA": 1, "NOAA-21": 2}
+SAT_ORDER = {"NOAA-20": 0, "NOAA-20 - GISTDA": 1, "NOAA-21": 2, "NOAA-21 - GISTDA": 3}
 
 # Maximum hotspots per bubble in satellite-based format
 MAX_HOTSPOTS_PER_BUBBLE = 40

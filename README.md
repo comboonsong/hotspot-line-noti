@@ -5,8 +5,8 @@
 ## สถาปัตยกรรม
 
 ```
-GISTDA Directory API ──→ ดึง list ไฟล์ Excel วันนี้ (2 ดาวเทียม, 3 แหล่งข้อมูล)
-  (G_Vi2_Tim, N_Vi2_Tim, N_Vi3_Tim)
+GISTDA Directory API ──→ ดึง list ไฟล์ Excel วันนี้ (2 ดาวเทียม, 4 แหล่งข้อมูล)
+  (G_Vi2_Tim, G_Vi3_Tim, N_Vi2_Tim, N_Vi3_Tim)
                         │
                         ▼
         Pre-filter ไฟล์ตาม Time Window (filename ±30 นาที)
@@ -18,7 +18,7 @@ GISTDA Directory API ──→ ดึง list ไฟล์ Excel วันนี
         Filter Hotspots ตาม COL_TIME ตรง Time Window
                         │
                         ▼
-        บันทึก Latest Hotspot Time → .hotspot_state (GitHub Actions)
+        ตัดจุดที่รายงานแล้ววันนี้ออก (.hotspot_state)
                         │
                         ▼
         Message Formatter ──→ จัดรูปแบบข้อความ 2 แบบ
@@ -33,27 +33,25 @@ GISTDA Directory API ──→ ดึง list ไฟล์ Excel วันนี
 
 - ดึงรายการ Excel จาก GISTDA directory API โดยตรง — **ไม่ต้องใช้ FIRMS API หรือ API Key ใด ๆ**
 - คัดกรอง hotspot จาก **COL_TIME จริงในไฟล์ Excel** (เวลา satellite acquisition, Thai TZ)
-- รองรับดาวเทียม 2 ดวง จาก 3 แหล่งข้อมูล: **NOAA-20 (GISTDA)**, **NOAA-20 (NASA)**, **NOAA-21 (NASA)** (Suomi NPP หยุดส่งข้อมูลตั้งแต่ 2 พ.ย. 2026)
-- **Dynamic Time Window** — รอบถัดไปเริ่มต่อจาก hotspot ล่าสุดที่พบ (บันทึกใน `.hotspot_state`)
-- แจ้งเตือน **8 รอบ/วัน** ด้วย window ที่ไม่ overlap กัน
+- รองรับดาวเทียม 2 ดวง จาก 4 แหล่งข้อมูล: **NOAA-20** และ **NOAA-21** จากทั้ง GISTDA และ NASA (Suomi NPP หยุดส่งข้อมูลตั้งแต่ 2 พ.ย. 2026)
+- **ไม่รายงานซ้ำและไม่ข้ามไฟล์ที่มาช้า** — จำรหัส hotspot ที่รายงานแล้วของวันนี้ใน `.hotspot_state`
+- แจ้งเตือน **4 รอบ/วัน** — หลังรอบแรกจะส่ง LINE เฉพาะเมื่อพบจุดใหม่
 - ข้อความ 2 รูปแบบ: แบ่งตามดาวเทียม + แบ่งตามอำเภอ
 - แยก bubble อัตโนมัติเมื่อจุดความร้อน ≥ 11 จุด — จำกัดไม่เกิน 40 จุด/bubble
 - รายงานเป็นภาษาไทย พร้อมลิงก์ Google Maps
 
 ## รอบการแจ้งเตือน (GitHub Actions)
 
-| รอบ | เวลา (ICT) | Time Window | หมายเหตุ |
-| --- | ---------- | ----------- | -------- |
-| 1 | 05:25 | 00:00 – 05:25 | Reset ทุกวัน — เริ่มจาก 00:00 เสมอ |
-| 2 | 11:00 | `LAST` – 11:00 | `LAST` = latest hotspot time จากรอบก่อน |
-| 3 | 12:00 | `LAST` – 12:00 | |
-| 4 | 13:00 | `LAST` – 13:00 | |
-| 5 | 14:00 | `LAST` – 14:00 | |
-| 6 | 15:00 | `LAST` – 15:00 | |
-| 7 | 16:00 | `LAST` – 16:00 | |
-| 8 | 17:00 | `LAST` – 17:00 | |
+| รอบ | เวลา (ICT) | การส่ง LINE |
+| --- | ---------- | ----------- |
+| 1 | 05:25 | รายงานเต็ม — ส่งทุกวัน |
+| 2 | 07:00 | ส่งเมื่อพบจุดใหม่ |
+| 3 | 14:00 | ส่งเมื่อพบจุดใหม่ |
+| 4 | 16:00 | ส่งเมื่อพบจุดใหม่ |
 
-> ถ้าไม่พบ hotspot ในรอบใด → `LAST` ไม่เปลี่ยน → รอบถัดไปครอบคลุมช่วงเวลาที่กว้างขึ้น
+> ทุกรอบอ่านไฟล์ทั้งหมดของวันนี้ แล้วรายงานเฉพาะจุดที่ยังไม่เคยรายงาน ไฟล์ที่มาช้าจึงไม่ถูกข้าม
+>
+> ถ้ารอบ 05:25 ไม่ทำงานหรือล้มเหลว รอบแรกที่สำเร็จของวันจะส่งรายงานเต็มแทน
 
 ## โครงสร้างไฟล์
 
@@ -67,7 +65,8 @@ GISTDA Directory API ──→ ดึง list ไฟล์ Excel วันนี
 | `webhook_server.py`     | ใช้ครั้งเดียวเพื่อหา Group ID                        |
 | `test_bot.py`           | ทดสอบ pipeline ทั้งหมด + edge cases                  |
 | `test_fetch.py`         | ดูตัวอย่างข้อความจริงโดยไม่ส่ง LINE                  |
-| `.hotspot_state`        | บันทึก latest hotspot time (auto-managed โดย CI)     |
+| `report_state.py`       | อ่าน/บันทึก `.hotspot_state`                         |
+| `.hotspot_state`        | รหัส hotspot ที่รายงานแล้ววันนี้ (auto-managed)     |
 
 ## ขั้นตอนการติดตั้ง
 
@@ -135,10 +134,10 @@ cp .env.example .env
 | `LINE_CHANNEL_ACCESS_TOKEN` | Token จาก LINE Developers Console               | (ต้องระบุ)                                   |
 | `LINE_GROUP_ID`             | Group ID ของกลุ่ม LINE                          | (ต้องระบุ)                                   |
 | `PROVINCE_FILTER`           | ชื่อจังหวัดที่กรอง                              | `ลำพูน`                                      |
-| `SCHEDULE_TIMES`            | เวลาแจ้งเตือน (คั่นด้วย `,`) สำหรับ local run  | `05:25,11:00,12:00,13:00,14:00,15:00,16:00,17:00` |
+| `SCHEDULE_TIMES`            | เวลาแจ้งเตือน (คั่นด้วย `,`) สำหรับ local run  | `05:25,07:00,14:00,16:00` |
 | `MESSAGE_MODE`              | รูปแบบข้อความ: `satellite`, `district`, `both`  | `satellite`                                  |
-| `WINDOW_START`              | เวลาเริ่มต้น window (HHMM) — set โดย CI อัตโนมัติ | (ว่าง = 00:00)                              |
-| `WINDOW_END`                | เวลาสิ้นสุด window (HHMM) — set โดย CI อัตโนมัติ | (ว่าง = เวลาปัจจุบัน)                       |
+| `WINDOW_START`              | เวลาเริ่มต้น window (HHMM) — ใช้เมื่อรันมือ รายงานซ้ำทั้งช่วง | (ว่าง = 00:00)                              |
+| `WINDOW_END`                | เวลาสิ้นสุด window (HHMM) — ใช้เมื่อรันมือ รายงานซ้ำทั้งช่วง | (ว่าง = เวลาปัจจุบัน)                       |
 
 ## การใช้งาน
 
@@ -173,11 +172,11 @@ python test_bot.py --date 2026-03-28 --window-start 0000 --window-end 0525
    - `LINE_CHANNEL_ACCESS_TOKEN`
    - `LINE_GROUP_ID`
 
-3. ไฟล์ `.github/workflows/notify.yml` (มีอยู่ใน repo แล้ว) จะรันอัตโนมัติ 8 รอบ/วัน
+3. ไฟล์ `.github/workflows/notify.yml` (มีอยู่ใน repo แล้ว) จะรันอัตโนมัติ 4 รอบ/วัน
    และจัดการ `.hotspot_state` ให้อัตโนมัติผ่าน `contents: write` permission
 
 > **หมายเหตุ:** GitHub Actions free tier ให้ 2,000 นาที/เดือน
-> บอทนี้ใช้ประมาณ 360 นาที/เดือน (18% ของ free tier)
+> บอทนี้ใช้ประมาณ 120 นาที/เดือน (6% ของ free tier)
 >
 > เมื่อรันมือจากหน้า Actions จะมี dropdown ให้เลือก `MESSAGE_MODE` (satellite / district / both)
 > และสามารถระบุ `WINDOW_START` / `WINDOW_END` เองได้
@@ -188,8 +187,8 @@ python test_bot.py --date 2026-03-28 --window-start 0000 --window-end 0525
 crontab -e
 
 # เพิ่มบรรทัด (เวลาเป็น UTC)
-25 22 * * * cd /path/to/line-hotspot-noti && WINDOW_START=0000 WINDOW_END=0525 /path/to/venv/bin/python main.py --now
-00  4 * * * cd /path/to/line-hotspot-noti && WINDOW_END=1100 /path/to/venv/bin/python main.py --now
+25 22 * * * cd /path/to/line-hotspot-noti && /path/to/venv/bin/python main.py --now
+00  7 * * * cd /path/to/line-hotspot-noti && /path/to/venv/bin/python main.py --now
 ```
 
 ## รูปแบบข้อความ (`MESSAGE_MODE`)

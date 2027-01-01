@@ -33,6 +33,7 @@ SHEET_NAME = "ภาคเหนือ"
 GISTDA_SOURCES = {
     "G_Vi2": "NOAA-20 - GISTDA",
     "N_Vi2": "NOAA-20",
+    "G_Vi3": "NOAA-21 - GISTDA",
     "N_Vi3": "NOAA-21",
 }
 

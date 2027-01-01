@@ -10,7 +10,6 @@ Usage:
 
 import argparse
 import logging
-import os
 import time
 from datetime import datetime
 
@@ -21,6 +20,7 @@ from gistda_excel import TZ_BANGKOK, download_and_parse_excel
 from line_bot import send_group_message
 from message_formatter import format_hotspot_message
 from daily_logger import save_daily_messages
+from report_state import load_state, save_state
 
 logging.basicConfig(
     level=logging.INFO,
@@ -30,17 +30,8 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-def _write_github_output(key: str, value: str) -> None:
-    """Write a key=value pair to $GITHUB_OUTPUT for GitHub Actions step outputs."""
-    github_output = os.getenv("GITHUB_OUTPUT")
-    if github_output and value:
-        with open(github_output, "a") as f:
-            f.write(f"{key}={value}\n")
-        logger.info("GitHub output: %s=%s", key, value)
-
-
 def job(config: Config, raise_errors: bool = False) -> None:
-    """Fetch hotspots from GISTDA, format & send to LINE, output state for GitHub Actions."""
+    """Fetch hotspots from GISTDA, format & send new ones to LINE, remember what was reported."""
     logger.info("=== Starting hotspot notification job ===")
     logger.info(
         "Window: start=%r end=%r",
@@ -49,26 +40,37 @@ def job(config: Config, raise_errors: bool = False) -> None:
 
     try:
         now = datetime.now(TZ_BANGKOK)
+        state = load_state(now)
+        manual_window = bool(config.WINDOW_START or config.WINDOW_END)
+        first_run = not state["last_run"]
 
         # 1. Download and parse GISTDA Excel files
-        hotspots, files_downloaded, latest_hotspot_time = download_and_parse_excel(
+        hotspots, files_downloaded, _ = download_and_parse_excel(
             now=now,
             province_filter=config.PROVINCE_FILTER,
             window_start=config.WINDOW_START,
             window_end=config.WINDOW_END,
         )
+        total = len(hotspots)
+        if not manual_window:
+            reported = set(state["reported"])
+            hotspots = [h for h in hotspots if h["hotspot_id"] not in reported]
         logger.info(
-            "Parsed %d hotspots from %d files. Latest time: %s",
-            len(hotspots), files_downloaded, latest_hotspot_time or "(none)",
+            "Parsed %d hotspots from %d files, %d not reported yet.",
+            total, files_downloaded, len(hotspots),
         )
+
+        # Period shown in messages: since the previous round, unless set manually
+        window_start = config.WINDOW_START or ("" if manual_window else state["last_run"]) or "0000"
+        window_end = config.WINDOW_END or now.strftime("%H%M")
 
         # 2. Format notification message
         messages = format_hotspot_message(
             hotspots=hotspots,
             schedule_times=config.SCHEDULE_TIMES,
             now=now,
-            window_start=config.WINDOW_START,
-            window_end=config.WINDOW_END,
+            window_start=window_start,
+            window_end=window_end,
             mode=config.MESSAGE_MODE,
         )
         logger.info("Formatted %d message bubbles.", len(messages))
@@ -76,49 +78,38 @@ def job(config: Config, raise_errors: bool = False) -> None:
         # 3. Save full messages to daily JSON for the website
         save_daily_messages(
             messages=messages,
-            window_start=config.WINDOW_START,
-            window_end=config.WINDOW_END,
+            window_start=window_start,
+            window_end=window_end,
         )
 
-        # 4. Prepare message to send to LINE group
-        is_run_1 = (config.WINDOW_END == "0525" or not config.WINDOW_END)
-        
-        if is_run_1:
+        # 4. Choose what to send: the first round of the day (or a manual window)
+        #    always sends the full report; later rounds only send when there is
+        #    something new, to stay within the LINE monthly message quota.
+        if first_run or manual_window:
             messages_to_send = messages
-            logger.info("Run 1 (Morning): Sending full message to LINE.")
-        else:
-            w_start = config.WINDOW_START
-            w_end = config.WINDOW_END
-            
-            # Formulate human-readable time
-            display_start = f"{w_start[:2]}:{w_start[2:]}น." if w_start and len(w_start) == 4 and w_start.isdigit() else w_start
-            display_end = f"{w_end[:2]}:{w_end[2:]}น." if w_end and len(w_end) == 4 and w_end.isdigit() else w_end
-            if not display_start:
-                display_start = "00:00น." if now.hour < 12 else "12:00น."
-            if not display_end:
-                display_end = f"{now.strftime('%H:%M')}น."
-                
+            logger.info("Full report: sending to LINE.")
+        elif hotspots:
+            display_start = f"{window_start[:2]}:{window_start[2:]}น."
+            display_end = f"{window_end[:2]}:{window_end[2:]}น."
             web_url = "https://comboonsong.github.io/hotspot-line-noti/"
-            
-            if hotspots:
-                short_msg = f"🔥 พบจุดความร้อนเพิ่มเติม รอบเวลา {display_start} ถึง {display_end} โดยข้อความจะอยู่ใน {web_url}"
-            else:
-                short_msg = f"❌ ไม่พบจุดความร้อนเพิ่มเติม รอบเวลา {display_start} ถึง {display_end} โดยข้อความจะอยู่ใน {web_url}"
-            
-            messages_to_send = [short_msg]
-            logger.info("Run 2+: Sending short summary message to LINE.")
+            messages_to_send = [
+                f"🔥 พบจุดความร้อนเพิ่มเติม รอบเวลา {display_start} ถึง {display_end} โดยข้อความจะอยู่ใน {web_url}"
+            ]
+            logger.info("Later round: sending short summary to LINE.")
+        else:
+            messages_to_send = []
+            logger.info("Later round: nothing new, not sending to LINE.")
 
         # 5. Send to LINE group
-        send_group_message(
-            channel_access_token=config.LINE_CHANNEL_ACCESS_TOKEN,
-            group_id=config.LINE_GROUP_ID,
-            message_texts=messages_to_send,
-        )
+        if messages_to_send:
+            send_group_message(
+                channel_access_token=config.LINE_CHANNEL_ACCESS_TOKEN,
+                group_id=config.LINE_GROUP_ID,
+                message_texts=messages_to_send,
+            )
 
-        # 4. Output latest hotspot time for GitHub Actions state tracking
-        #    (only output if hotspots were found — do not overwrite state on empty run)
-        if latest_hotspot_time:
-            _write_github_output("LATEST_HOTSPOT_TIME", latest_hotspot_time)
+        # 6. Remember what was reported (only reached if sending succeeded)
+        save_state(state, hotspots, now)
 
         logger.info("=== Job completed successfully ===")
 

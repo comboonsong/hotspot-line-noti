@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.2.0 (2027-01-01)
+
+- Rounds: 05:25, 07:00, 14:00 and 16:00 (was 10 a day). After the first round of
+  the day, LINE is only messaged when there are new hotspots, to fit the free plan
+- Sources: added NOAA-21 from GISTDA
+- Fixed: afternoon hotspots skipped when a slower source's file arrived after a
+  faster one. Each reported hotspot is now remembered instead of one "latest time"
+
 ## v2.1.0 (2027-01-01)
 
 - Sources: removed Suomi NPP (GISTDA feeds end 2 Nov 2026), added NOAA-20 from GISTDA.

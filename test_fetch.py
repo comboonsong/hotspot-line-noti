@@ -83,7 +83,7 @@ def main():
         window_end=args.window_end,
     )
     print(f"📊 {len(hotspots)} hotspots for {config.PROVINCE_FILTER} ({files_downloaded} files)")
-    print(f"⏱  Latest hotspot time: {latest_hotspot_time!r} {'→ จะบันทึกเป็น state ถัดไป' if latest_hotspot_time else '→ state ไม่เปลี่ยน'}")
+    print(f"⏱  Latest hotspot time: {latest_hotspot_time!r}")
 
     if hotspots:
         print()
