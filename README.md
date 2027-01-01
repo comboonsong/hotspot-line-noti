@@ -5,8 +5,8 @@
 ## สถาปัตยกรรม
 
 ```
-GISTDA Directory API ──→ ดึง list ไฟล์ Excel วันนี้ (4 ดาวเทียม)
-  (G_Vi1_Tim, N_Vi1_Tim, N_Vi2_Tim, N_Vi3_Tim)
+GISTDA Directory API ──→ ดึง list ไฟล์ Excel วันนี้ (2 ดาวเทียม, 3 แหล่งข้อมูล)
+  (G_Vi2_Tim, N_Vi2_Tim, N_Vi3_Tim)
                         │
                         ▼
         Pre-filter ไฟล์ตาม Time Window (filename ±30 นาที)
@@ -33,7 +33,7 @@ GISTDA Directory API ──→ ดึง list ไฟล์ Excel วันนี
 
 - ดึงรายการ Excel จาก GISTDA directory API โดยตรง — **ไม่ต้องใช้ FIRMS API หรือ API Key ใด ๆ**
 - คัดกรอง hotspot จาก **COL_TIME จริงในไฟล์ Excel** (เวลา satellite acquisition, Thai TZ)
-- รองรับดาวเทียม 4 ดวง: **Suomi NPP (GISTDA)**, **Suomi NPP (NASA)**, **NOAA-20**, **NOAA-21**
+- รองรับดาวเทียม 2 ดวง จาก 3 แหล่งข้อมูล: **NOAA-20 (GISTDA)**, **NOAA-20 (NASA)**, **NOAA-21 (NASA)** (Suomi NPP หยุดส่งข้อมูลตั้งแต่ 2 พ.ย. 2026)
 - **Dynamic Time Window** — รอบถัดไปเริ่มต่อจาก hotspot ล่าสุดที่พบ (บันทึกใน `.hotspot_state`)
 - แจ้งเตือน **8 รอบ/วัน** ด้วย window ที่ไม่ overlap กัน
 - ข้อความ 2 รูปแบบ: แบ่งตามดาวเทียม + แบ่งตามอำเภอ

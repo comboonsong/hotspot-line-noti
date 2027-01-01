@@ -57,7 +57,7 @@ def test_excel_download(config: Config, now: datetime, window_start: str = "", w
     print("TEST 2: Excel Download & Parse")
     print(SEPARATOR)
 
-    hotspots, files_downloaded = download_and_parse_excel(
+    hotspots, files_downloaded, _ = download_and_parse_excel(
         now=now,
         province_filter=config.PROVINCE_FILTER,
         window_start=window_start,

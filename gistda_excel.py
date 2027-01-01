@@ -31,8 +31,7 @@ SHEET_NAME = "ภาคเหนือ"
 
 # Satellite folder codes → display name
 GISTDA_SOURCES = {
-    "G_Vi1": "Suomi NPP - GISTDA",
-    "N_Vi1": "Suomi NPP",
+    "G_Vi2": "NOAA-20 - GISTDA",
     "N_Vi2": "NOAA-20",
     "N_Vi3": "NOAA-21",
 }
@@ -105,6 +104,7 @@ def list_today_files(
     date_str = today.strftime("%Y%m%d")
     year = today.strftime("%Y")
     results: list[dict] = []
+    failed = 0
 
     for sat_code, display_name in sources.items():
         prefix = f"Fire/y{year}/80_Report/Excel/{sat_code}_Tim/"
@@ -116,6 +116,7 @@ def list_today_files(
             data = resp.json()
         except Exception as e:
             logger.error("Failed to list directory for %s: %s", sat_code, e)
+            failed += 1
             continue
 
         files = data.get("files", [])
@@ -137,6 +138,10 @@ def list_today_files(
                 "th_time": file_th_time,   # filename timestamp (HHMM)
                 "url": GISTDA_BASE_URL + f["url"],
             })
+
+    # An outage must not be reported as "no hotspots"
+    if sources and failed == len(sources):
+        raise RuntimeError("GISTDA directory API unavailable for all sources")
 
     logger.info("Total today's files: %d", len(results))
     return results
@@ -351,6 +356,9 @@ def download_and_parse_excel(
             Path(tmp_path).unlink()
         except OSError:
             pass
+
+    if files_downloaded == 0:
+        raise RuntimeError("All GISTDA Excel downloads failed")
 
     # 4. Filter hotspots by COL_TIME (exact window — no buffer)
     # To avoid notifying the exact same time from the previous run's latest hotspot,

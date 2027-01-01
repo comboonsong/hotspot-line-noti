@@ -86,7 +86,8 @@ jobs:
             local _LB="${_LB_H_STR}${_WEND_M}"
             local _LAST_VAL=$((10#${_LAST:-$_FALLBACK}))
             local _LB_VAL=$((10#${_LB}))
-            if [ "$_LAST_VAL" -lt "$_LB_VAL" ]; then
+            # LAST at/after the window end can only be left over from a previous day
+            if [ "$_LAST_VAL" -lt "$_LB_VAL" ] || [ "$_LAST_VAL" -ge "$((10#${_WEND}))" ]; then
               echo "$_LB"
             else
               echo "${_LAST:-$_FALLBACK}"
@@ -163,6 +164,9 @@ jobs:
           NEW_TIME="${{ steps.notify.outputs.LATEST_HOTSPOT_TIME }}"
           if [ -n "$NEW_TIME" ]; then
             echo "$NEW_TIME" > .hotspot_state
+          elif [ "${{ steps.window.outputs.WINDOW_START }}" = "0000" ]; then
+            # Nothing found since midnight: drop the previous day's time
+            echo "0000" > .hotspot_state
           fi
 
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

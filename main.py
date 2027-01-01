@@ -39,7 +39,7 @@ def _write_github_output(key: str, value: str) -> None:
         logger.info("GitHub output: %s=%s", key, value)
 
 
-def job(config: Config) -> None:
+def job(config: Config, raise_errors: bool = False) -> None:
     """Fetch hotspots from GISTDA, format & send to LINE, output state for GitHub Actions."""
     logger.info("=== Starting hotspot notification job ===")
     logger.info(
@@ -124,6 +124,8 @@ def job(config: Config) -> None:
 
     except Exception as e:
         logger.error("=== Job failed: %s ===", e, exc_info=True)
+        if raise_errors:
+            raise
 
 
 def main() -> None:
@@ -144,7 +146,7 @@ def main() -> None:
 
     if args.now:
         logger.info("Running job immediately (--now flag).")
-        job(config)
+        job(config, raise_errors=True)  # make the CI run fail visibly
         return
 
     for t in config.SCHEDULE_TIMES:
