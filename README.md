@@ -64,6 +64,7 @@ GISTDA Directory API ──→ ดึง list ไฟล์ Excel วันนี
 | `line_bot.py`           | ส่งข้อความไปยังกลุ่ม LINE (Push Message API)         |
 | `webhook_server.py`     | ใช้ครั้งเดียวเพื่อหา Group ID                        |
 | `test_bot.py`           | ทดสอบ pipeline ทั้งหมด + edge cases                  |
+| `test_rounds.py`        | ทดสอบรอบแจ้งเตือนแบบออฟไลน์ (ไม่ใช้เน็ต ไม่ส่ง LINE)  |
 | `test_fetch.py`         | ดูตัวอย่างข้อความจริงโดยไม่ส่ง LINE                  |
 | `report_state.py`       | อ่าน/บันทึก `.hotspot_state`                         |
 | `.hotspot_state`        | รหัส hotspot ที่รายงานแล้ววันนี้ (auto-managed)     |
@@ -152,6 +153,9 @@ python main.py --now
 python test_fetch.py
 python test_fetch.py --window-start 0000 --window-end 0525
 python test_fetch.py --date 2026-03-28 --time 11:00 --window-start 0300 --window-end 1100
+
+# ทดสอบรอบแจ้งเตือน (ออฟไลน์)
+python test_rounds.py
 
 # ทดสอบ pipeline ทั้งหมด
 python test_bot.py
